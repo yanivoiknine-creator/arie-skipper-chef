@@ -4,6 +4,8 @@
 
 document.addEventListener('DOMContentLoaded', () => {
 
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     // --- Navbar scroll effect ---
     const navbar = document.getElementById('navbar');
     const handleScroll = () => {
@@ -20,33 +22,63 @@ document.addEventListener('DOMContentLoaded', () => {
     const navToggle = document.getElementById('navToggle');
     const navMenu = document.getElementById('navMenu');
 
+    const setMenu = (open) => {
+        navToggle.classList.toggle('active', open);
+        navMenu.classList.toggle('active', open);
+        navToggle.setAttribute('aria-expanded', String(open));
+        document.body.style.overflow = open ? 'hidden' : '';
+    };
+
     navToggle.addEventListener('click', () => {
-        navToggle.classList.toggle('active');
-        navMenu.classList.toggle('active');
-        document.body.style.overflow = navMenu.classList.contains('active') ? 'hidden' : '';
+        setMenu(!navMenu.classList.contains('active'));
     });
 
     // Close menu on link click
     document.querySelectorAll('.nav-link').forEach(link => {
-        link.addEventListener('click', () => {
-            navToggle.classList.remove('active');
-            navMenu.classList.remove('active');
-            document.body.style.overflow = '';
-        });
+        link.addEventListener('click', () => setMenu(false));
     });
 
-    // --- Language switcher toggle (mobile) ---
+    // Close menu when keyboard focus moves out of it
+    navMenu.addEventListener('focusout', (e) => {
+        if (navMenu.classList.contains('active') && e.relatedTarget &&
+            e.relatedTarget !== navToggle && !navMenu.contains(e.relatedTarget)) {
+            setMenu(false);
+        }
+    });
+
+    // --- Language switcher toggle ---
     const langToggle = document.querySelector('.lang-toggle');
     const navLang = document.querySelector('.nav-lang');
+    const setLang = (open) => {
+        if (!langToggle || !navLang) return;
+        navLang.classList.toggle('open', open);
+        langToggle.setAttribute('aria-expanded', String(open));
+    };
     if (langToggle && navLang) {
         langToggle.addEventListener('click', (e) => {
             e.stopPropagation();
-            navLang.classList.toggle('open');
+            setLang(!navLang.classList.contains('open'));
         });
-        document.addEventListener('click', () => {
-            navLang.classList.remove('open');
+        document.addEventListener('click', () => setLang(false));
+        navLang.addEventListener('focusout', (e) => {
+            if (e.relatedTarget && !navLang.contains(e.relatedTarget)) setLang(false);
         });
     }
+
+    // --- Escape closes the open menu and returns focus to its button ---
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const panel = document.getElementById('a11yPanel');
+        if (panel && panel.classList.contains('open')) {
+            document.getElementById('a11yClose').click();
+        } else if (navLang && navLang.classList.contains('open')) {
+            setLang(false);
+            langToggle.focus();
+        } else if (navMenu.classList.contains('active')) {
+            setMenu(false);
+            navToggle.focus();
+        }
+    });
 
     // --- Smooth scroll for anchor links ---
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
@@ -56,7 +88,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (target) {
                 const offset = navbar.offsetHeight + 10;
                 const position = target.getBoundingClientRect().top + window.scrollY - offset;
-                window.scrollTo({ top: position, behavior: 'smooth' });
+                window.scrollTo({ top: position, behavior: reduceMotion ? 'auto' : 'smooth' });
+                // Move keyboard / screen reader focus along with the scroll
+                target.setAttribute('tabindex', '-1');
+                target.focus({ preventScroll: true });
             }
         });
     });
@@ -115,17 +150,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const pageLang = document.documentElement.lang || 'he';
 
     const formStrings = {
-        he: { greeting: 'שלום אריה, אני', phone: 'טלפון', interested: 'מעוניין/ת ב', msg: 'הודעה', success: 'הפנייה נשלחה!', redirect: 'מעבירים אתכם לוואטסאפ לתיאום מהיר...' },
-        en: { greeting: 'Hello Arie, my name is', phone: 'Phone', interested: 'Interested in', msg: 'Message', success: 'Inquiry sent!', redirect: 'Redirecting you to WhatsApp...' },
-        fr: { greeting: 'Bonjour Arie, je suis', phone: 'Téléphone', interested: 'Intéressé(e) par', msg: 'Message', success: 'Demande envoyée !', redirect: 'Redirection vers WhatsApp...' },
-        ru: { greeting: 'Здравствуйте Арье, меня зовут', phone: 'Телефон', interested: 'Интересует', msg: 'Сообщение', success: 'Запрос отправлен!', redirect: 'Перенаправляем в WhatsApp...' },
-        ar: { greeting: 'مرحباً آريه، أنا', phone: 'هاتف', interested: 'مهتم/ة بـ', msg: 'رسالة', success: 'تم إرسال الطلب!', redirect: 'جاري تحويلكم إلى واتساب...' },
-        es: { greeting: 'Hola Arie, mi nombre es', phone: 'Teléfono', interested: 'Interesado/a en', msg: 'Mensaje', success: '¡Consulta enviada!', redirect: 'Redirigiendo a WhatsApp...' }
+        he: { greeting: 'שלום אריה, אני', phone: 'טלפון', interested: 'מעוניין/ת ב', msg: 'הודעה', success: 'כמעט סיימנו!', redirect: 'ההודעה מוכנה בוואטסאפ. כדי להשלים את הפנייה, לחצו שם על שליחה.', open: 'וואטסאפ לא נפתח? לחצו כאן' },
+        en: { greeting: 'Hello Arie, my name is', phone: 'Phone', interested: 'Interested in', msg: 'Message', success: 'Almost done!', redirect: 'Your message is ready in WhatsApp. Press send there to complete your inquiry.', open: 'WhatsApp did not open? Click here' },
+        fr: { greeting: 'Bonjour Arie, je suis', phone: 'Téléphone', interested: 'Intéressé(e) par', msg: 'Message', success: 'Presque terminé !', redirect: 'Votre message est prêt dans WhatsApp. Appuyez sur envoyer pour finaliser votre demande.', open: 'WhatsApp ne s\'est pas ouvert ? Cliquez ici' },
+        ru: { greeting: 'Здравствуйте Арье, меня зовут', phone: 'Телефон', interested: 'Интересует', msg: 'Сообщение', success: 'Почти готово!', redirect: 'Сообщение подготовлено в WhatsApp. Нажмите там «Отправить», чтобы завершить запрос.', open: 'WhatsApp не открылся? Нажмите здесь' },
+        ar: { greeting: 'مرحباً آريه، أنا', phone: 'هاتف', interested: 'مهتم/ة بـ', msg: 'رسالة', success: 'أوشكنا على الانتهاء!', redirect: 'رسالتكم جاهزة في واتساب. اضغطوا هناك على إرسال لإتمام الطلب.', open: 'لم يُفتح واتساب؟ اضغطوا هنا' },
+        es: { greeting: 'Hola Arie, mi nombre es', phone: 'Teléfono', interested: 'Interesado/a en', msg: 'Mensaje', success: '¡Casi listo!', redirect: 'Su mensaje está listo en WhatsApp. Pulse enviar allí para completar la consulta.', open: '¿No se abrió WhatsApp? Haga clic aquí' }
     };
 
     const strings = formStrings[pageLang] || formStrings.he;
 
-    contactForm.addEventListener('submit', function (e) {
+    if (contactForm) contactForm.addEventListener('submit', function (e) {
         e.preventDefault();
 
         const name = document.getElementById('name').value;
@@ -134,33 +169,34 @@ document.addEventListener('DOMContentLoaded', () => {
         const message = document.getElementById('message').value;
 
         // Build WhatsApp message
-        let waMessage = `${strings.greeting} ${name}.%0A`;
-        waMessage += `${strings.phone}: ${phone}%0A`;
+        const lines = [`${strings.greeting} ${name}.`, `${strings.phone}: ${phone}`];
 
         if (service) {
             const serviceOption = document.getElementById('service');
             const serviceText = serviceOption.options[serviceOption.selectedIndex].text;
-            waMessage += `${strings.interested}: ${serviceText}%0A`;
+            lines.push(`${strings.interested}: ${serviceText}`);
         }
 
         if (message) {
-            waMessage += `${strings.msg}: ${message}`;
+            lines.push(`${strings.msg}: ${message}`);
         }
 
-        // Show success message
+        const waUrl = `https://wa.me/972585731509?text=${encodeURIComponent(lines.join('\n'))}`;
+
+        // Show next step, with a link in case the new tab was blocked
         const formWrapper = document.querySelector('.contact-form-wrapper');
         formWrapper.innerHTML = `
             <div class="form-success">
-                <div class="form-success-icon">&#9989;</div>
-                <h3>${strings.success}</h3>
+                <div class="form-success-icon" aria-hidden="true">&#9989;</div>
+                <h3 tabindex="-1">${strings.success}</h3>
                 <p>${strings.redirect}</p>
+                <p><a href="${waUrl}" target="_blank" rel="noopener">${strings.open}</a></p>
             </div>
         `;
+        formWrapper.querySelector('h3').focus();
 
         // Open WhatsApp
-        setTimeout(() => {
-            window.open(`https://wa.me/9720585731509?text=${waMessage}`, '_blank');
-        }, 1000);
+        window.open(waUrl, '_blank');
     });
 
     // --- Gallery infinite scroll (duplicate items for seamless loop) ---
@@ -168,11 +204,30 @@ document.addEventListener('DOMContentLoaded', () => {
     if (galleryScroll) {
         const items = galleryScroll.innerHTML;
         galleryScroll.innerHTML = items + items;
+
+        // The second half is a visual copy only
+        const images = galleryScroll.querySelectorAll('img');
+        images.forEach((img, i) => {
+            if (i >= images.length / 2) img.alt = '';
+        });
+
+        const galleryToggle = document.getElementById('galleryToggle');
+        const setGallery = (paused) => {
+            galleryScroll.classList.toggle('paused', paused);
+            galleryToggle.setAttribute('aria-label', paused ? galleryToggle.dataset.play : galleryToggle.dataset.pause);
+            galleryToggle.firstElementChild.textContent = paused ? '\u25B6\uFE0E' : '\u275A\u275A';
+        };
+        if (galleryToggle) {
+            setGallery(reduceMotion);
+            galleryToggle.addEventListener('click', () => {
+                setGallery(!galleryScroll.classList.contains('paused'));
+            });
+        }
     }
 
     // --- Parallax effect on hero (subtle) ---
     const heroBg = document.querySelector('.hero-bg-img');
-    if (heroBg && window.innerWidth > 768) {
+    if (heroBg && !reduceMotion && window.innerWidth > 768) {
         window.addEventListener('scroll', () => {
             const scrolled = window.scrollY;
             if (scrolled < window.innerHeight) {
@@ -214,12 +269,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (a11yToggle && a11yPanel) {
         a11yToggle.addEventListener('click', () => {
-            a11yPanel.classList.toggle('open');
+            const open = a11yPanel.classList.toggle('open');
+            a11yToggle.setAttribute('aria-expanded', String(open));
+            if (open && a11yClose) a11yClose.focus();
         });
 
         if (a11yClose) {
             a11yClose.addEventListener('click', () => {
                 a11yPanel.classList.remove('open');
+                a11yToggle.setAttribute('aria-expanded', 'false');
+                a11yToggle.focus();
             });
         }
 
@@ -242,6 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (action === 'grayscale' && savedA11y.grayscale) btn.classList.add('active');
                 if (action === 'underline-links' && savedA11y.underlineLinks) btn.classList.add('active');
                 if (action === 'readable-font' && savedA11y.readableFont) btn.classList.add('active');
+                if (btn.hasAttribute('aria-pressed')) btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
             });
         };
         updateButtonStates();
